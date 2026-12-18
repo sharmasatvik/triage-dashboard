@@ -1,0 +1,44 @@
+<section class="insight" [class.calm]="!view.alert">
+  <h2>
+    <i><ui-icon [name]="view.alert ? 'trending-up' : 'shield-check'" /></i
+    >{{ view.alert ? "Needs attention" : "Service health" }}
+  </h2>
+  @if (view.alert; as a) {
+    <h3>
+      {{ a.name }} <span>+{{ a.delta!.toFixed(2) }} pp</span>
+    </h3>
+    <p>
+      Error rate rose from
+      <strong>{{ fmt(a.before.rate, "rate") }}</strong> to
+      <strong>{{ fmt(a.now.rate, "rate") }}</strong> over the last
+      {{ view.days }} {{ view.days === 1 ? "day" : "days" }} compared with the
+      previous {{ view.days }}.
+    </p>
+    <p class="impact">
+      {{ fmt(a.now.errors) }} errors across
+      {{ fmt(a.now.requests, "", true) }} requests.
+    </p>
+  } @else {
+    <h3>{{ view.worst ? "No sharp increase" : "Limited data" }}</h3>
+    <p>
+      {{
+        view.worst
+          ? "No comparable service rose by " +
+            threshold +
+            " percentage points or more in the latest " +
+            view.days +
+            "-day period."
+          : "Select at least two complete days to compare error rates."
+      }}
+    </p>
+  }
+  @if (service || view.alert) {
+    <button
+      class="link"
+      (click)="inspect.emit(service ? '' : view.alert!.name)"
+    >
+      {{ service ? "View all services" : "Inspect " + view.alert!.name }}
+      <ui-icon name="arrow-right" />
+    </button>
+  }
+</section>

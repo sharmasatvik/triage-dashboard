@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "experimentalDecorators": true,
+    "rootDir": "src/main/webapp",
+    "outDir": "target/angular",
+    "skipLibCheck": true
+  },
+  "angularCompilerOptions": { "strictTemplates": true },
+  "include": ["src/main/webapp/**/*.ts"]
+}
+
+

@@ -1,0 +1,81 @@
+<section class="chart">
+  <div class="row">
+    <h2>Daily trends</h2>
+    <div class="tabs">
+      @for (m of metrics; track m) {
+        <button [class.chosen]="metric === m" (click)="metricChange.emit(m)">
+          {{ names[m] }}
+        </button>
+      }
+    </div>
+  </div>
+  <div
+    class="plot"
+    (mousemove)="point($event)"
+    (mouseleave)="hover = null"
+    (click)="point($event)"
+  >
+    @for (t of [4, 3, 2, 1, 0]; track t) {
+      <div class="grid" [style.bottom.%]="25 * t">
+        <small>{{ fmt((view.max * t) / 4, metric, true) }}</small>
+      </div>
+    }
+    <svg
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      role="img"
+      [attr.aria-label]="'Daily ' + names[metric]"
+    >
+      <defs>
+        <linearGradient id="blue" x2="0" y2="1">
+          <stop stop-color="#3477fa" stop-opacity=".25" />
+          <stop offset="1" stop-color="#3477fa" stop-opacity=".025" />
+        </linearGradient>
+      </defs>
+      <path [attr.d]="view.area" fill="url(#blue)" />
+      <path
+        [attr.d]="view.line"
+        stroke="#2969f5"
+        stroke-width="2.6"
+        stroke-linejoin="round"
+        fill="none"
+        vector-effect="non-scaling-stroke"
+      />
+    </svg>
+    @for (v of view.values; track $index) {
+      @if (
+        v !== null &&
+        ($last ||
+          hover === $index ||
+          view.values[$index + 1] === null ||
+          view.values[$index - 1] === null)
+      ) {
+        <em
+          class="dot"
+          [style.left.%]="x($index)"
+          [style.bottom.%]="(100 * v) / view.max"
+        ></em>
+      }
+    }
+    @for (i of view.ticks; track i) {
+      <small class="axis" [style.left.%]="x(i)">{{
+        date(view.daily[i].date)
+      }}</small>
+    }
+    @if (hover !== null) {
+      <div class="guide" [style.left.%]="x(hover)">
+        <div class="tip" [class.flip]="x(hover) > 55">
+          {{ date(view.daily[hover].date) }}<br /><strong>{{
+            fmt(view.values[hover], metric)
+          }}</strong>
+          @if (view.daily[hover].partial) {
+            <br />Incomplete data
+          }
+        </div>
+      </div>
+    }
+    @if (view.total[metric] === null || !view.total.requests) {
+      <span class="empty">No recorded data</span>
+    }
+  </div>
+</section>

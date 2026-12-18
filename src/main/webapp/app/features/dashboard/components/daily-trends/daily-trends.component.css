@@ -1,0 +1,103 @@
+:host {
+  display: grid;
+  min-width: 0;
+}
+.tabs {
+  display: flex;
+  background: #f1f4f9;
+  padding: 3px;
+  border-radius: 8px;
+}
+.tabs button {
+  font-size: 12px;
+  font-weight: 560;
+  color: #58677e;
+  padding: 7px 12px;
+  border-radius: 6px;
+}
+.tabs .chosen {
+  background: white;
+  box-shadow: 0 1px 4px #20365526;
+  color: var(--blue);
+}
+.plot {
+  height: 172px;
+  margin: 30px 19px 32px 54px;
+  position: relative;
+  cursor: crosshair;
+}
+.grid,
+.plot svg {
+  position: absolute;
+  width: 100%;
+}
+.grid {
+  border-top: 1px dashed #e1e7ef;
+}
+.grid small,
+.axis,
+.dot,
+.guide,
+.tip,
+.empty {
+  position: absolute;
+  white-space: nowrap;
+}
+.plot small {
+  font-size: 11.5px;
+}
+.grid small {
+  right: calc(100% + 12px);
+  transform: translateY(-50%);
+}
+.axis {
+  top: calc(100% + 13px);
+  transform: translateX(-50%);
+}
+.dot {
+  background: var(--blue);
+  width: 10px;
+  height: 10px;
+  border: 2px solid white;
+  transform: translate(-50%, 50%);
+}
+.guide {
+  top: 0;
+  height: 100%;
+  border-left: 1px dashed #99acd1;
+  pointer-events: none;
+}
+.tip {
+  left: 9px;
+  background: #142039;
+  color: white;
+  padding: 9px 13px;
+  border-radius: 7px;
+  line-height: 1.6;
+  font-size: 12px;
+}
+.flip {
+  left: auto;
+  right: 9px;
+}
+.empty {
+  top: 45%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+}
+@media (max-width: 650px) {
+  .plot {
+    margin-left: 42px;
+    margin-right: 12px;
+  }
+  .plot small {
+    font-size: 10px;
+  }
+  .tabs button {
+    padding: 7px 10px;
+  }
+  .axis:nth-of-type(even):not(:last-of-type) {
+    display: none;
+  }
+}

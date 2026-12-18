@@ -1,0 +1,53 @@
+:host {
+  display: grid;
+  min-width: 0;
+}
+.insight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  --accent: #cc530c;
+  background: linear-gradient(120deg, #fff8ef, white 85%);
+  border-color: #f3d6b6;
+}
+.insight h2 {
+  color: #a2450d;
+}
+.insight i {
+  background: #ffe8ce;
+}
+.calm {
+  background: white;
+  border-color: var(--border);
+  --accent: #008777;
+}
+.calm h2 {
+  color: var(--accent);
+}
+.calm i {
+  background: #def7f0;
+}
+h3 {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+  margin: 21px 0 10px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.impact {
+  font-size: 13px;
+  margin: 10px 0 19px;
+}
+.link {
+  border-top: 1px solid #ebdfd3;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 17px;
+  color: var(--blue);
+  font-weight: 620;
+  font-size: 13.5px;
+}
+.link:hover {
+  text-decoration: underline;
+}

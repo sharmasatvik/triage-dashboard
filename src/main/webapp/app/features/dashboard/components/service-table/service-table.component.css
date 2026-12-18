@@ -1,0 +1,93 @@
+:host {
+  display: block;
+}
+.table {
+  padding: 0;
+  overflow: hidden;
+}
+.table .row {
+  padding: 18px 23px;
+}
+.table .control {
+  height: 35px;
+  cursor: text;
+}
+input[type="search"] {
+  outline: 0;
+  border: 0;
+  width: 174px;
+  font-weight: 400;
+}
+.scroll {
+  overflow: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+td,
+th {
+  text-align: right;
+  padding: 13px 15px;
+  border-top: 1px solid #e9edf4;
+  white-space: nowrap;
+  color: #35455f;
+}
+th {
+  background: #f8fafd;
+  font-size: 12px;
+  font-weight: 550;
+  color: #61708a;
+}
+th button {
+  margin-left: auto;
+  gap: 4px;
+}
+
+td:first-child,
+th:first-child {
+  text-align: left;
+  padding-left: 23px;
+}
+td button {
+  font-weight: 600;
+  color: #192944;
+  gap: 11px;
+}
+td:last-child {
+  width: 30px;
+  color: #8896ac;
+}
+td i {
+  width: 29px;
+  height: 29px;
+  border-radius: 7px;
+}
+td spark-line {
+  width: 84px;
+  height: 22px;
+  margin-left: auto;
+  --accent: #437bf4;
+}
+.hot spark-line {
+  --accent: #ec554c;
+}
+tbody tr {
+  cursor: pointer;
+}
+tbody tr:hover {
+  background: #f6f9ff;
+}
+.reports,
+.notifications {
+  --accent: #8053dc;
+}
+.auth-api,
+.payments-api {
+  --accent: #cd790c;
+}
+.web-gateway {
+  --accent: #0284bf;
+}

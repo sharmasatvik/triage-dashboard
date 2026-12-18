@@ -1,0 +1,9 @@
+.tools/
+node_modules/
+dist/
+build/
+.env
+target/
+.idea/
+*.iml
+Triage.zip
