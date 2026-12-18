@@ -1,0 +1,127 @@
+<div class="row title">
+    <h2>Service signals</h2>
+    <div class="actions">
+        <label class="searchbox"
+        >
+            <ui-icon name="search"/>
+            <input
+                    #search
+                    type="search"
+                    placeholder="Search services"
+                    aria-label="Search services"
+                    [value]="query()"
+                    (input)="query.set(search.value)"
+            /><kbd>/</kbd></label
+        >
+        <div class="tabs" role="group" aria-label="Displayed metric">
+            @for (m of modes; track m) {
+            <button
+                    [attr.aria-pressed]="m === metric()"
+                    (click)="changeMetric.emit(m)"
+            >
+                {{ metrics[m] }}
+            </button>
+            }
+        </div>
+    </div>
+</div>
+<div class="scroll" #grid (scroll)="hover.set(null)">
+    <div class="matrix" [style.--count]="dates().length">
+        <div class="heat axis">
+            <div class="name">Service</div>
+            @for (d of dates(); track d) {
+            <button
+                    class="day"
+                    [class.current]="$index === day()"
+                    [attr.aria-label]="'Review ' + date(d, true)"
+                    (click)="seek.emit($index)"
+            >
+                {{ d.slice(-2) }}
+            </button>
+            }
+            <div class="last">
+                {{ day() === dates().length - 1 ? "Latest" : date(dates()[day()]) }}
+            </div>
+        </div>
+        @for (s of filtered(); track s.name) {
+        <div class="heat line" [class.active]="s.name === selected()">
+            <button
+                    class="name"
+                    (click)="choose.emit({ name: s.name, day: day() })"
+                    [attr.aria-pressed]="s.name === selected()"
+            >
+                {{ s.name }}
+                @if (s.name === selected()) {
+                <em>↗</em>
+                }
+            </button>
+            @for (p of s.points; track $index) {
+            @let v = p?.[metric()] ?? null;
+            <button
+                    class="cell"
+                    [style.background-color]="color(v)"
+                    [class.gap]="v === null"
+                    [class.future]="$index > day()"
+                    [class.current]="$index === day()"
+                    [attr.aria-label]="describe(s, $index)"
+                    [attr.tabindex]="$index === day() ? 0 : -1"
+                    (mouseenter)="hint($event, describe(s, $index))"
+                    (mouseleave)="hover.set(null)"
+                    (focus)="hint($event, describe(s, $index))"
+                    (blur)="hover.set(null)"
+                    (keydown)="navigate($event, $index)"
+                    (click)="
+              choose.emit({ name: s.name, day: $index }); hover.set(null)
+            "
+            ></button>
+            }
+            <div class="last">{{ show(s.points[day()]?.[metric()] ?? null) }}</div>
+        </div>
+        }
+    </div>
+</div>
+@if (!filtered().length) {
+<div class="empty">
+    No matching services.
+    <button (click)="query.set('')">Clear search</button>
+</div>
+}
+@if (hover(); as hint) {
+<div class="hint" [style.left.px]="hint.x" [style.top.px]="hint.y">
+    {{ hint.text }}
+</div>
+}
+<div class="playbar">
+    <button class="play" [disabled]="dates().length < 2" (click)="toggle.emit()">
+        <ui-icon [name]="playing() ? 'pause' : 'play'"/>
+        {{
+        playing() ? "Pause" : day() === dates().length - 1 ? "Replay" : "Play"
+        }}
+    </button>
+    <div
+            class="rail"
+            [style.--count]="dates().length"
+            [style.--progress]="progress() + '%'"
+    >
+        @for (d of dates(); track d) {
+        <i [class.done]="$index <= day()"></i>
+        }
+        <input
+                type="range"
+                min="0"
+                [max]="dates().length - 1"
+                [disabled]="dates().length === 1"
+                [value]="day()"
+                [attr.aria-valuetext]="date(dates()[day()], true)"
+                aria-label="Replay day"
+                (input)="seek.emit(+$any($event.target).value)"
+        />
+    </div>
+    <strong>{{ date(dates()[day()]) }}</strong>
+</div>
+<div class="legend">
+    @for (c of colors; track c) {
+    <span><i [style.background]="c"></i>{{ legend($index) }}</span>
+    }
+    <span><i class="gap"></i>Missing</span>
+</div>

@@ -1,0 +1,51 @@
+@let r = report();
+<div class="row">
+    <h2>Error breakdown</h2>
+    <span class="mono">{{ date(dateKey()) }}</span>
+</div>
+<div class="sub">
+    @if (r.count) {
+    {{ format(r.total) }} failed requests across {{ r.count }}
+    {{ r.count === 1 ? "service" : "services" }}
+    @if (r.count < series().length) {
+    · Partial data
+    }
+    } @else {
+    No service data recorded on this date.
+    }
+</div>
+<div class="impact" aria-hidden="true">
+    @for (part of r.parts; track $index) {
+    @if (part.errors) {
+    <i
+            [style.flex-grow]="part.errors"
+            [style.background]="colors[$index]"
+    ></i>
+    }
+    }
+</div>
+@for (part of r.parts; track $index) {
+<button
+        class="rank"
+        (click)="
+      expand.emit(); $index === 3 ? others.showModal() : inspect.emit(part.name)
+    "
+>
+    <i [style.background]="colors[$index]"></i>{{ part.name
+    }}<b>{{ format(part.errors) }}</b
+><span>{{ share(part.errors) }}</span>
+</button>
+}
+<dialog #others aria-label="Other services">
+    <div class="row">
+        <h2>Other services</h2>
+        <button aria-label="Close" (click)="others.close()">×</button>
+    </div>
+    <p>Share of all errors on {{ date(dateKey(), true) }}</p>
+    @for (part of r.others; track part.name) {
+    <button class="rank" (click)="inspect.emit(part.name); others.close()">
+        <i></i>{{ part.name }}<b>{{ format(part.errors) }}</b
+    ><span>{{ share(part.errors) }}</span>
+    </button>
+    }
+</dialog>

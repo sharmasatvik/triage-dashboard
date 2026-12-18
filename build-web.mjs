@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import {existsSync, readFileSync, writeFileSync} from "node:fs";
+import {spawnSync} from "node:child_process";
 
 /** Runs `command` with positional `args` and stops the frontend build if the subprocess fails. */
 function run(command, ...args) {
@@ -53,7 +53,7 @@ await build({
   define: { ngDevMode: "false" },
 });
 const icons =
-  "activity layout-dashboard database layers calendar-days chevron-down arrow-right-left triangle-alert dollar-sign trending-up arrow-right search bell file-text image globe credit-card key-round book-open chevron-right x shield-check arrow-down arrow-up chart-no-axes-combined check circle-alert".split(
+    "layers calendar-days chevron-down notebook-text search x play pause".split(
     " ",
   );
 const sprite = icons
@@ -88,4 +88,3 @@ writeFileSync(
     font.toString("base64"),
   ),
 );
-

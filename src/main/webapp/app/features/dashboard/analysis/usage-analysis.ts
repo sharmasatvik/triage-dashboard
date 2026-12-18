@@ -1,165 +1,151 @@
-import type { Row } from "../../../core/models/usage.model";
-import { format } from "../../../shared/utils/format";
-import { path } from "../../../shared/utils/chart-path";
-export type Metric = "rate" | "requests" | "cost";
+import type {Row} from "../../../core/models/usage.model";
 
-/** Aggregates `rows` using total errors divided by total requests. Unknown cost or latency stays null when no values exist. */
+export const metrics = {rate: "Error rate", peak: "Peak p95", cost: "Cost"};
+export type Metric = keyof typeof metrics;
+export const alertThresholdPoints = 0.25;
+
+/** Sums observed rows, preserving unknown cost, latency and zero-traffic rates as null. */
 function summarize(rows: Row[]) {
-  const requests = rows.reduce((sum, r) => sum + r.requests, 0);
-  const errors = rows.reduce((sum, r) => sum + r.errors, 0);
-  const costs = rows.flatMap((r) => r.cost_usd ?? []);
-  const latency = rows.flatMap((r) => r.p95_ms ?? []);
+    let requests = 0,
+        errors = 0,
+        cost: number | null = null,
+        peak: number | null = null;
+    for (const row of rows) {
+        requests += row.requests;
+        errors += row.errors;
+        if (row.cost_usd !== null) cost = (cost ?? 0) + row.cost_usd;
+        if (row.p95_ms !== null) peak = Math.max(peak ?? 0, row.p95_ms);
+    }
   return {
     requests,
     errors,
     rate: requests ? (100 * errors) / requests : null,
-    cost: costs.length ? costs.reduce((a, b) => a + b) : null,
-    peak: latency.length ? Math.max(...latency) : null,
+      cost,
+      peak,
   };
 }
 
-interface Selection {
-  rows: Row[];
-  dates: string[];
-  services: string[];
-  start: string;
-  end: string;
-  service: string;
-  metric: Metric;
-}
-const comparisonDays = 7;
-export const alertThresholdPoints = 0.25;
+type Point = ReturnType<typeof summarize> | null;
 
-/**
- * Uses `selection` to filter by service and inclusive dates, then builds cards, table rows and the selected chart.
- * Ranks error-rate changes only for services with complete data in both comparison windows.
- */
-export function analyze(selection: Selection) {
-  const dates = selection.dates.filter(
-    (d) => d >= selection.start && d <= selection.end,
-  );
-  const rows = selection.rows.filter(
+/** Computes the weighted rate for a complete window. Gaps make the comparison unavailable. */
+function windowRate(points: Point[]) {
+    let requests = 0,
+        errors = 0;
+    for (const p of points) {
+        if (!p) return null;
+        requests += p.requests;
+        errors += p.errors;
+    }
+    return requests ? (100 * errors) / requests : null;
+}
+
+/** Compares two equal windows of up to seven days and locates a sustained rise using prior traffic. */
+function change(points: Point[]) {
+    const days = Math.min(7, Math.floor(points.length / 2));
+    const before = windowRate(points.slice(-2 * days, -days));
+    const recent = windowRate(points.slice(-days));
+    const delta = before === null || recent === null ? null : recent - before;
+    let onset: number | null = null;
+    if (delta !== null && delta >= alertThresholdPoints) {
+        for (let i = days; i <= points.length - 3; i++) {
+            const baseline = windowRate(points.slice(i - days, i));
+            if (
+                baseline !== null &&
+                points
+                    .slice(i, i + 3)
+                    .every(
+                        (p) => p?.rate != null && p.rate >= baseline + alertThresholdPoints,
+                    )
+            ) {
+                onset = i;
+                break;
+            }
+        }
+    }
+    return {delta, onset};
+}
+
+/** Builds the inclusive calendar so even a completely missing source day occupies a column. */
+export function calendar(start: string, end: string) {
+    const dates: string[] = [];
+    for (let day = Date.parse(start); day <= Date.parse(end); day += 86400000)
+        dates.push(new Date(day).toISOString().slice(0, 10));
+    return dates;
+}
+
+/** Groups regional rows per service and date for the current filter. Missing service-days remain gaps. */
+export function analyze(rows: Row[], dates: string[], service: string) {
+    const names = service
+        ? [service]
+        : [...new Set(rows.map((r) => r.service))].sort();
+    const groups = new Map<string, Map<string, Row[]>>();
+    const selected = rows.filter(
     (r) =>
-      (!selection.service || r.service === selection.service) &&
-      dates.includes(r.date),
+        (!service || r.service === service) &&
+        r.date >= dates[0] &&
+        r.date <= dates.at(-1)!,
   );
-  const total = summarize(rows);
-  const daily = dates.map((d) => {
-    const subset = rows.filter((r) => r.date === d);
-    const day = summarize(subset);
-    return {
-      ...day,
-      date: d,
-      requests: subset.length ? day.requests : null,
-      partial:
-        new Set(subset.map((r) => r.service)).size <
-          (selection.service ? 1 : selection.services.length) ||
-        (selection.metric === "cost" &&
-          subset.some((r) => r.cost_usd === null)),
-    };
-  });
-  const days = Math.min(comparisonDays, Math.floor(dates.length / 2));
-  const services = selection.services
-    .filter((s) => !selection.service || s === selection.service)
+    for (const row of selected) {
+        const series = groups.get(row.service) ?? new Map<string, Row[]>();
+        const bucket = series.get(row.date) ?? [];
+        bucket.push(row);
+        series.set(row.date, bucket);
+        groups.set(row.service, series);
+    }
+    const series = names
     .map((name) => {
-      const items = rows.filter((r) => r.service === name);
-      const trend = dates.map(
-        (d) => summarize(items.filter((r) => r.date === d)).rate,
-      );
-      const recent = items.filter((r) => dates.slice(-days).includes(r.date));
-      const prior = items.filter((r) =>
-        dates.slice(-2 * days, -days).includes(r.date),
-      );
-      const now = summarize(recent),
-        before = summarize(prior);
-      const delta =
-        days &&
-        new Set(recent.map((r) => r.date)).size === days &&
-        new Set(prior.map((r) => r.date)).size === days &&
-        now.rate !== null &&
-        before.rate !== null
-          ? now.rate - before.rate
-          : null;
+        const byDay = groups.get(name);
+        const points = dates.map((day) => {
+            const bucket = byDay?.get(day);
+            return bucket ? summarize(bucket) : null;
+        });
       return {
         name,
-        ...summarize(items),
-        trend,
-        delta,
-        now,
-        before,
-        region: items[0]?.region,
-        missing: new Set(items.map((r) => r.date)).size < dates.length,
+          points,
+          rate: windowRate(points.filter((p) => p !== null)),
+          ...change(points),
       };
-    });
-  const worst = services
-    .filter((s) => s.delta !== null)
+    })
+        .sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1));
+    const priority = series
+        .filter((s) => s.delta !== null && s.delta >= alertThresholdPoints)
     .sort((a, b) => b.delta! - a.delta!)[0];
-  const alert = worst && worst.delta! >= alertThresholdPoints ? worst : null;
-  const values = daily.map((d) => d[selection.metric]);
-  const highest = Math.max(0, ...values.flatMap((n) => n ?? []));
-  const unit = 10 ** Math.floor(Math.log10((highest || 1) / 4));
-  const max = 4 * unit * Math.ceil(highest / 4 / unit || 1);
-  const incomplete =
-    daily.some((day) => day.requests === null) ||
-    services.some((s) => s.missing);
-  const cards = [
-    {
-      key: "requests",
-      title: "Total requests",
-      value: rows.length ? format(total.requests, "", true) : "—",
-      icon: "arrow-right-left",
-      note: rows.length
-        ? format(total.requests) + " requests"
-        : "No recorded traffic",
-      values: daily.map((d) => d.requests),
-    },
-    {
-      key: "rate",
-      title: "Error rate",
-      value: format(total.rate, "rate"),
-      icon: "triangle-alert",
-      note: rows.length
-        ? format(total.errors) + " errors"
-        : "No recorded errors",
-      values: daily.map((d) => d.rate),
-    },
-    {
-      key: "cost",
-      title: "Total cost",
-      value: format(total.cost, "cost"),
-      icon: "dollar-sign",
-      note:
-        total.cost === null
-          ? "No verified cost"
-          : format(
-              total.cost / daily.filter((d) => d.cost !== null).length,
-              "cost",
-            ) + " / day avg",
-      values: daily.map((d) => d.cost),
-    },
-  ];
   return {
-    daily,
-    days,
-    services,
-    alert,
-    worst,
-    total,
-    cards,
-    max,
-    values,
-    incomplete,
-    partialCost: rows.some((r) => r.cost_usd === null),
-    line: path(values, max),
-    area: path(values, max, 0, true),
-    ticks: [
-      ...new Set(
-        Array.from({ length: 6 }, (_, i) =>
-          Math.round((i * (dates.length - 1)) / 5),
-        ),
-      ),
-    ],
+      dates,
+      series,
+      lead: priority ?? series[0],
+      total: selected.length ? summarize(selected) : null,
+      partial:
+          series.some((s) => s.points.includes(null)) ||
+          selected.some((r) => r.cost_usd === null),
   };
 }
-
 export type DashboardView = ReturnType<typeof analyze>;
+export type Series = DashboardView["series"][number];
+
+/** Ranks the observed services on day index i. Only the first three receive individual bar segments. */
+export function breakdown(series: Series[], i: number) {
+    const entries = series
+        .flatMap((s) => {
+            const point = s.points[i];
+            return point ? [{name: s.name, errors: point.errors}] : [];
+        })
+        .sort((a, b) => b.errors - a.errors);
+    const total = entries.reduce((sum, item) => sum + item.errors, 0);
+    const top = entries.slice(0, 3);
+    const others = entries.slice(3);
+    return {
+        total,
+        count: entries.length,
+        others,
+        parts: others.length
+            ? [
+                ...top,
+                {
+                    name: "Other services",
+                    errors: others.reduce((sum, item) => sum + item.errors, 0),
+                },
+            ]
+            : top,
+    };
+}

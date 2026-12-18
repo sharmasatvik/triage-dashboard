@@ -1,103 +1,199 @@
 :host {
-  display: grid;
+    display: block;
   min-width: 0;
+    border-left: 1px solid var(--rule);
+    padding-left: 42px;
 }
-.tabs {
+
+figure {
+    height: 100%;
   display: flex;
-  background: #f1f4f9;
-  padding: 3px;
-  border-radius: 8px;
+    flex-direction: column;
 }
-.tabs button {
-  font-size: 12px;
-  font-weight: 560;
-  color: #58677e;
-  padding: 7px 12px;
-  border-radius: 6px;
+
+figcaption {
+    font: italic 23px var(--serif);
 }
-.tabs .chosen {
-  background: white;
-  box-shadow: 0 1px 4px #20365526;
-  color: var(--blue);
+
+figcaption span:first-child::first-letter {
+    text-transform: uppercase;
 }
-.plot {
-  height: 172px;
-  margin: 30px 19px 32px 54px;
+
+figcaption span:last-child {
+    font: 15px var(--mono);
+    color: var(--gray);
+    white-space: nowrap;
+}
+
+figcaption b {
+    color: var(--red);
+    font-size: 20px;
+    margin-left: 8px;
+}
+
+.graph {
   position: relative;
+    margin: 31px 24px 48px 47px;
+    flex: 1;
+    min-height: 180px;
   cursor: crosshair;
 }
-.grid,
-.plot svg {
-  position: absolute;
-  width: 100%;
-}
-.grid {
-  border-top: 1px dashed #e1e7ef;
-}
-.grid small,
-.axis,
-.dot,
-.guide,
-.tip,
+
+.rule,
+svg,
+small,
+label,
+em,
+.note,
+.note span,
+.cursor,
 .empty {
   position: absolute;
+}
+
+.rule {
+    width: 100%;
+    border-top: 1px solid #d6d1c4;
+}
+
+svg {
+    width: 100%;
+    height: 100%;
+    color: var(--red);
+    overflow: visible;
+    transition: clip-path 0.3s ease-out;
+}
+
+small,
+label {
+    font: 13px var(--mono);
+    color: var(--gray);
   white-space: nowrap;
 }
-.plot small {
-  font-size: 11.5px;
-}
-.grid small {
-  right: calc(100% + 12px);
-  transform: translateY(-50%);
-}
-.axis {
-  top: calc(100% + 13px);
+
+small {
+    top: calc(100% + 15px);
   transform: translateX(-50%);
 }
-.dot {
-  background: var(--blue);
+
+label {
+    right: calc(100% + 14px);
+    transform: translateY(-50%);
+}
+
+em {
+    height: 13px;
+    width: 13px;
+    border: 2px solid var(--paper);
+    background: var(--red);
+    border-radius: 50%;
+    transform: translate(-50%, 50%);
+    pointer-events: none;
+}
+
+em.small {
   width: 10px;
   height: 10px;
-  border: 2px solid white;
-  transform: translate(-50%, 50%);
 }
-.guide {
-  top: 0;
+
+.note {
+    border-left: 1px dashed #807a6e;
+}
+
+.note span {
+    font: italic 16px var(--serif);
+    white-space: nowrap;
+    right: 30px;
+    transform: translateY(-50%);
+    color: #50493c;
+}
+
+.note:before {
+    content: "";
+    width: 25px;
+    border-top: 1px dashed #807a6e;
+    position: absolute;
+    right: 0;
+}
+
+.note.right span {
+    left: 30px;
+    right: auto;
+}
+
+.note.right:before {
+    left: 0;
+    right: auto;
+}
+
+.cursor {
   height: 100%;
-  border-left: 1px dashed #99acd1;
-  pointer-events: none;
-}
-.tip {
-  left: 9px;
-  background: #142039;
-  color: white;
-  padding: 9px 13px;
-  border-radius: 7px;
-  line-height: 1.6;
-  font-size: 12px;
-}
-.flip {
-  left: auto;
-  right: 9px;
+    border-left: 1px dashed #aa847c;
 }
 .empty {
-  top: 45%;
+    top: 46%;
   left: 50%;
   transform: translateX(-50%);
-  background: white;
+    background: var(--paper);
+    padding: 6px;
 }
-@media (max-width: 650px) {
-  .plot {
-    margin-left: 42px;
-    margin-right: 12px;
+
+@media (max-width: 1150px) {
+    :host {
+        padding-left: 25px;
+    }
+
+    figcaption {
+        font-size: 19px;
   }
-  .plot small {
+
+    .note span {
+        font-size: 14px;
+    }
+}
+
+@media (max-width: 920px) {
+    :host {
+        padding: 18px 0 0;
+        border: 0;
+        border-top: 1px solid var(--rule);
+    }
+
+    .graph {
+        margin-bottom: 35px;
+    }
+}
+
+@media (max-width: 600px) {
+    figcaption {
+        flex-wrap: wrap;
+        font-size: 18px;
+    }
+
+    figcaption span:last-child,
+    figcaption b {
+        font-size: 14px;
+    }
+
+    .graph {
+        margin: 24px 19px 32px 42px;
+    }
+
+    small,
+    label {
     font-size: 10px;
   }
-  .tabs button {
-    padding: 7px 10px;
+
+    label {
+        right: calc(100% + 8px);
   }
-  .axis:nth-of-type(even):not(:last-of-type) {
-    display: none;
+
+    .note span {
+        font-size: 12px;
+        right: 12px;
+    }
+
+    .note:before {
+        width: 10px;
   }
 }

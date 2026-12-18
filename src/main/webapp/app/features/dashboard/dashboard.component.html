@@ -1,97 +1,134 @@
-@if (failed()) {
-  <p>Couldn’t load usage. Check the API and reload.</p>
-} @else if (!ready()) {
-  Loading…
-} @else {
-  <header>
-    <div class="wrap bar">
-      <strong
-        ><i><ui-icon name="activity" /></i>Triage</strong
-      >
-      <span class="active"><ui-icon name="layout-dashboard" />Overview</span>
-      <button (click)="notes.showModal()">
-        <ui-icon name="database" />Data quality <b>{{ issues.length }}</b>
-      </button>
-      <span class="snapshot"
-        ><em></em>Data through {{ date(dates.at(-1)!, true) }}</span
-      >
-    </div>
-  </header>
-  <main class="wrap">
-    <div class="heading">
-      <h1>{{ service || "Service overview" }}</h1>
-      <div class="filters">
-        <label class="control"
-          ><ui-icon name="layers" />{{ service || "All services"
-          }}<ui-icon name="chevron-down" />
-          <select
-            aria-label="Service"
-            [value]="service"
-            (change)="select($any($event.target).value)"
-          >
-            <option value="">All services</option>
-            @for (s of services; track s) {
-              <option>{{ s }}</option>
-            }
-          </select></label
+@if (snapshot(); as data) {
+@let v = view();
+@let start = dates()[0];
+@let end = dates().at(-1)!;
+<header class="row">
+    <h1>
+        <svg viewBox="0 0 40 36" aria-hidden="true">
+            <path
+                    fill="currentColor"
+                    d="M10 2H39L36 10H7ZM6 14H29L26 22H3ZM2 26H17L14 34H0Z"
+            />
+        </svg
+        >
+        Triage<span class="mono">Morning edition</span>
+    </h1>
+    <div class="controls">
+        <label class="filter"
+        >
+            <ui-icon name="layers"/>
+            {{ service() || "All services"
+            }}
+            <ui-icon name="chevron-down"/>
+            <select
+                    aria-label="Service"
+                    [value]="service()"
+                    (change)="filter($any($event.target).value)"
+            >
+                <option value="">All services</option>
+                @for (name of services; track name) {
+                <option>{{ name }}</option>
+                }
+            </select></label
         >
         <button
-          class="control"
-          (click)="
-            from.value = start;
-            to.value = end;
-            to.min = start;
-            picker.showModal()
-          "
+                class="period"
+                (click)="
+          pause();
+          from.value = start;
+          to.value = end;
+          to.min = start;
+          picker.showModal()
+        "
         >
-          <ui-icon name="calendar-days" />{{ date(start) }} –
-          {{ date(end, true) }}<ui-icon name="chevron-down" />
+            <ui-icon name="calendar-days"/>
+            {{
+            date(start, start.slice(0, 4) !== end.slice(0, 4))
+            }}
+            –
+            {{
+            start.slice(0, 7) === end.slice(0, 7)
+            ? date(end, true).slice(4)
+            : date(end, true)
+            }}
+            <ui-icon name="chevron-down"/>
         </button>
-      </div>
+        <button class="notes" (click)="pause(); notes.showModal()">
+            <ui-icon name="notebook-text"/>
+            Data notes
+            <b>{{ data.issues.length }}</b>
+        </button>
     </div>
-    <app-summary-cards [view]="view" (review)="notes.showModal()" />
-    <div class="middle">
+</header>
+<main>
+    <div class="feature">
+        <app-breakdown
+                [series]="v.series"
+                [dateKey]="dates()[day()]"
+                [day]="day()"
+                (expand)="pause()"
+                (inspect)="inspect($event)"
+        />
       <app-daily-trends
-        [view]="view"
-        [metric]="metric"
-        (metricChange)="metric = $event; update()"
-      />
-      <app-attention-panel
-        [view]="view"
-        [service]="service"
-        (inspect)="inspect($event)"
+              [series]="selected()"
+              [dates]="dates()"
+              [day]="day()"
+              [metric]="metric()"
+              (seek)="seek($event)"
       />
     </div>
-    <app-service-table
-      [view]="view"
-      [service]="service"
-      (inspect)="inspect($event)"
+    <app-signals
+            [view]="v"
+            [selected]="selected().name"
+            [metric]="metric()"
+            [day]="day()"
+            [playing]="playing()"
+            (changeMetric)="metric.set($event)"
+            (choose)="choose($event)"
+            (seek)="seek($event)"
+            (toggle)="play()"
     />
-    <footer>
-      @if (view.incomplete || view.partialCost) {
-        <button (click)="notes.showModal()">
-          <ui-icon name="circle-alert" />Partial totals · Review data quality
-        </button>
-      }
-      <span>Peak p95 is the highest daily p95 in the selected range.</span>
-    </footer>
-  </main>
-  <dialog #notes>
+</main>
+<footer>
+    <span
+    >{{ dates().length }} {{ dates().length === 1 ? "DAY" : "DAYS" }} &nbsp; /
+      &nbsp; {{ v.series.length }}
+      {{ v.series.length === 1 ? "SERVICE" : "SERVICES" }}</span
+    >
+    <div>
+        Requests <strong>{{ format(v.total?.requests ?? null) }}</strong>
+    </div>
+    <div>
+        Errors <strong>{{ format(v.total?.errors ?? null) }}</strong>
+    </div>
+    <div>
+        Error rate <strong>{{ format(v.total?.rate ?? null, "rate") }}</strong>
+    </div>
+    <div>
+        Recorded cost <strong>{{ format(v.total?.cost ?? null, "cost") }}</strong>
+    </div>
+</footer>
+@if (v.partial) {
+<button class="partial" (click)="pause(); notes.showModal()">
+    Partial coverage · Review data notes
+</button>
+}
+<dialog #notes aria-label="Data notes">
     <div class="row">
-      <h2>Data quality</h2>
+        <h2>Data notes</h2>
       <button aria-label="Close" (click)="notes.close()">
         <ui-icon name="x" />
       </button>
     </div>
     <p>
-      {{ rows.length }} service-days included across the full snapshot. Totals
-      use recorded values only.
+        {{ data.rows.length }} records included in the full snapshot. Totals use
+        available values. Striped cells indicate missing data.
     </p>
-    @for (n of issues; track $index) {
+    @for (n of data.issues; track $index) {
       <div class="issue">{{ n }}</div>
     }
   </dialog>
-  <dialog #picker>
+<dialog #picker aria-label="Date range">
     <div class="row">
       <h2>Date range</h2>
       <button aria-label="Close" (click)="picker.close()">
@@ -108,26 +145,20 @@
           #from
           type="date"
           required
-          [min]="dates[0]"
-          [max]="dates.at(-1)!"
-          (input)="to.min = from.value || dates[0]"
+          [min]="first"
+          [max]="last"
+          (input)="to.min = from.value || first"
       /></label>
-      <label
-        >End date<input
-          #to
-          type="date"
-          required
-          [min]="start"
-          [max]="dates.at(-1)!"
-      /></label>
+        <label>End date<input #to type="date" required [max]="last"/></label>
       <div class="row">
-        <button
-          type="button"
-          (click)="range(dates[0], dates.at(-1)!); picker.close()"
-        >
+          <button type="button" (click)="range(first, last); picker.close()">
           All dates</button
         ><button class="apply">Apply range</button>
       </div>
     </form>
   </dialog>
+} @else if (failed()) {
+<p>Unable to load usage data. Check the API and reload.</p>
+} @else {
+<p>Loading Triage…</p>
 }

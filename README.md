@@ -6,7 +6,7 @@ Triage is a morning operations dashboard for finding services that need attentio
 
 [Quick start](#quick-start) · [API reference](#api-reference) · [Project structure](#project-structure) · [Configuration](#configuration) · [Tests](#tests)
 
-![Triage showing the error-rate increase for search, daily trends and the service breakdown](docs/triage.png)
+[![Triage dashboard showing the daily error breakdown, search service trend, service heatmap and replay timeline](docs/triage.png)](docs/triage.png)
 
 ## Quick start
 
@@ -37,20 +37,35 @@ For IDE development, import [pom.xml](pom.xml) as a Maven project with JDK 21. R
 
 ## Reading the dashboard
 
-Start with **Needs attention** and select **Inspect search**. In the supplied October 2026 data, search errors rose from 13,495 on October 17–23 to 42,156 on October 24–30. Traffic fell slightly while the error rate rose from **0.84% to 2.70%**. Inspect the daily chart around October 21 to narrow the investigation.
+Start with **Error breakdown**. On October 30, search accounted for 9,911 of 12,884 failed requests (76.9%). The
+adjacent chart shows how the service's error rate rose during the month. Use **Replay** to review the changes day by
+day.
 
-- The service and inclusive date filters update the cards, chart, alert and table. The search box filters only the service table.
-- The chart switches between error rate, requests and cost. Hover over a day to see its value and coverage.
-- Select a column heading to sort the table. Select a service row to inspect it. **Data quality** lists issues across the full import.
+- **All services** and the date range apply to the entire dashboard. The footer always summarizes the full selection.
+  The breakdown and the heatmap’s right column show the day selected on the timeline.
+- Select a service in the breakdown or heatmap to change the chart. **Other services** expands the remainder of the
+  daily ranking.
+- Press `/` to search within the heatmap. Switch between error rate, peak p95 and cost to update both the map and chart.
+  Stripes indicate missing values.
+- Click a chart position or heatmap cell to select a day. Use the timeline slider to scrub or pause playback. On small
+  screens, scroll the grid horizontally to explore more dates.
+- **Data notes** lists issues across the complete snapshot.
 
-| Metric | Calculation |
-| --- | --- |
-| Total requests | Sum of recorded requests in the selection |
-| Error rate | Total errors divided by total requests, expressed as a percentage. Zero requests gives an unknown rate. |
-| Total cost | Sum of available USD values. The daily average includes days with at least one recorded cost. |
-| Peak p95 | Highest available daily regional p95 in milliseconds. Daily percentiles cannot reconstruct a period-wide percentile. |
+| Metric         | Calculation                                                                                                          |
+|----------------|----------------------------------------------------------------------------------------------------------------------|
+| Total requests | Sum of recorded requests in the selection                                                                            |
+| Error rate     | Total errors divided by total requests, expressed as a percentage. Zero requests gives an unknown rate.              |
+| Total cost     | Sum of available USD values across the selection.                                                                    |
+| Peak p95       | Highest available daily regional p95 in milliseconds. Daily percentiles cannot reconstruct a period-wide percentile. |
 
-The alert compares the latest seven observed dates with the preceding seven. For shorter ranges, each window uses half the selected dates, rounded down. A service needs data on every date and a nonzero request total in both windows. Triage highlights the largest increase of at least **0.25 percentage points**. It computes the change before rounding the displayed rates. The [analysis module](src/main/webapp/app/features/dashboard/analysis/usage-analysis.ts) defines the window and threshold.
+The chart initially selects the service with the largest error-rate increase of at least 0.25 percentage points over the
+preceding period. The two periods each cover seven days, shortened equally for ranges below 14 days. Both require
+complete dates and nonzero total traffic. If no service qualifies, the chart starts with the highest overall error rate.
+
+For a qualifying service, **Rise begins** marks the first three-day run where each daily rate is at least 0.25
+percentage points above the weighted rate of the preceding comparison window. The marker appears after the third day
+during replay. See the [analysis module](src/main/webapp/app/features/dashboard/analysis/usage-analysis.ts) for the
+rules.
 
 ## API reference
 
@@ -128,9 +143,10 @@ triage-dashboard/
 │           ├── core/                    API service and response models
 │           ├── features/dashboard/
 │           │   ├── analysis/            Metrics, trends and alert rules
-│           │   ├── components/          Cards, chart, attention panel and table
+│           │   ├── components/          Error breakdown, trend chart and heatmap
 │           │   └── dashboard.component.ts
-│           └── shared/                  Icons, sparklines, formatting and SVG helpers
+│           └── shared/                  Icons, formatting and SVG helpers
+├── src/test/webapp/                     Dashboard analysis tests
 ├── src/test/java/com/triage/            Domain and HTTP integration tests
 ├── pom.xml                              Java dependencies and build lifecycle
 ├── package.json                         Angular dependencies and npm scripts
@@ -192,12 +208,16 @@ The input covers eight services from October 1–30, 2026. Of 241 source records
 | Negative `search` cost on October 9 | Excluded the unverified amount and kept traffic and latency |
 | Missing p95 for `media-resize` on October 5 and `auth-api` on October 15 | Kept both rows and omitted the missing values from latency calculations |
 
-Gap detection uses dates and service names present in the source. It cannot identify a date missing from every service or a service absent from the entire file.
+Import notes use the dates and services present in the file. The dashboard also fills in missing calendar dates between
+the first and last observation with striped cells.
 
 ## Tests
 
-Run `node run.mjs test`. The build compiles Angular with strict template checks and runs six JUnit tests.
+Run `node run.mjs test`. On Windows you can also use `.\run.cmd test`. The launcher runs four frontend tests, compiles
+Angular with strict template checks and runs six JUnit tests.
 
+- [Dashboard analysis tests](src/test/webapp/usage-analysis.test.mjs) check error shares, day selection, regional
+  aggregation, gaps and sustained increases.
 - [UsageReconcilerTest](src/test/java/com/triage/domain/UsageReconcilerTest.java) covers duplicate resolution, region boundaries, invalid metrics, missing days and impossible counts.
 - [DashboardIntegrationTest](src/test/java/com/triage/DashboardIntegrationTest.java) starts Spring Boot on a random port with isolated H2 data. It checks repeat imports, sample totals, the page, the JavaScript bundle and the JSON contract.
 

@@ -1,81 +1,85 @@
-<section class="chart">
-  <div class="row">
-    <h2>Daily trends</h2>
-    <div class="tabs">
-      @for (m of metrics; track m) {
-        <button [class.chosen]="metric === m" (click)="metricChange.emit(m)">
-          {{ names[m] }}
-        </button>
-      }
-    </div>
-  </div>
+<figure>
+    <figcaption class="row">
+    <span>{{ series().name }} · {{ title() }}</span
+    ><span
+    >{{ date(dates()[index()]) }} <b>{{ show(values()[index()]) }}</b></span
+    >
+    </figcaption>
   <div
-    class="plot"
-    (mousemove)="point($event)"
-    (mouseleave)="hover = null"
-    (click)="point($event)"
+          class="graph"
+          (mousemove)="hover.set(point($event))"
+          (mouseleave)="hover.set(null)"
+          (click)="seek.emit(point($event))"
   >
-    @for (t of [4, 3, 2, 1, 0]; track t) {
-      <div class="grid" [style.bottom.%]="25 * t">
-        <small>{{ fmt((view.max * t) / 4, metric, true) }}</small>
+      @for (n of [0, 1, 2, 3, 4]; track n) {
+      <div class="rule" [style.bottom.%]="n * 25">
+          <label>{{ tick((max() * n) / 4) }}</label>
       </div>
     }
+      @for (i of ticks(); track i) {
+      <small [style.left.%]="x(i)">{{ date(dates()[i]) }}</small>
+      }
     <svg
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
       role="img"
-      [attr.aria-label]="'Daily ' + names[metric]"
+      [attr.aria-label]="series().name + ' ' + title()"
+      [style.clip-path]="'inset(-6px ' + (100 - x(day())) + '% -6px -6px)'"
     >
       <defs>
-        <linearGradient id="blue" x2="0" y2="1">
-          <stop stop-color="#3477fa" stop-opacity=".25" />
-          <stop offset="1" stop-color="#3477fa" stop-opacity=".025" />
-        </linearGradient>
+          <pattern
+                  id="hatch"
+                  width="5"
+                  height="5"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="scale(.17 .51)"
+          >
+              <path d="M0 5L5 0" stroke="currentColor" stroke-width="1.1"/>
+          </pattern>
       </defs>
-      <path [attr.d]="view.area" fill="url(#blue)" />
+        <path [attr.d]="area()" fill="url(#hatch)" opacity=".55"/>
       <path
-        [attr.d]="view.line"
-        stroke="#2969f5"
-        stroke-width="2.6"
-        stroke-linejoin="round"
+              [attr.d]="line()"
         fill="none"
+              stroke="currentColor"
+              stroke-width="2.8"
+              stroke-linejoin="round"
         vector-effect="non-scaling-stroke"
       />
     </svg>
-    @for (v of view.values; track $index) {
+      @let rise = onset();
+      @if (rise !== null && rise + 2 <= day()) {
+      <div
+              class="note"
+              [class.right]="x(rise) < 40"
+              [style.left.%]="x(rise)"
+              [style.bottom.%]="y(rise)"
+              [style.height.%]="(100 - y(rise)) * 0.48"
+      >
+          <span>{{ date(dates()[rise]) }} · Rise begins</span>
+      </div>
+      }
+      @if (hover() !== null) {
+      <div class="cursor" [style.left.%]="x(index())"></div>
+      }
+      @for (v of values(); track $index) {
       @if (
         v !== null &&
-        ($last ||
-          hover === $index ||
-          view.values[$index + 1] === null ||
-          view.values[$index - 1] === null)
+      $index <= day() &&
+      ($index === index() ||
+      $index === day() ||
+      $index === rise ||
+      (values()[$index - 1] == null && values()[$index + 1] == null))
       ) {
         <em
-          class="dot"
+                [class.small]="$index !== index()"
           [style.left.%]="x($index)"
-          [style.bottom.%]="(100 * v) / view.max"
+                [style.bottom.%]="y($index)"
         ></em>
       }
     }
-    @for (i of view.ticks; track i) {
-      <small class="axis" [style.left.%]="x(i)">{{
-        date(view.daily[i].date)
-      }}</small>
-    }
-    @if (hover !== null) {
-      <div class="guide" [style.left.%]="x(hover)">
-        <div class="tip" [class.flip]="x(hover) > 55">
-          {{ date(view.daily[hover].date) }}<br /><strong>{{
-            fmt(view.values[hover], metric)
-          }}</strong>
-          @if (view.daily[hover].partial) {
-            <br />Incomplete data
-          }
-        </div>
-      </div>
-    }
-    @if (view.total[metric] === null || !view.total.requests) {
+      @if (!line()) {
       <span class="empty">No recorded data</span>
     }
   </div>
-</section>
+</figure>
